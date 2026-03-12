@@ -1,0 +1,85 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  FedLearn Backend — Docker Compose
+#
+#  Services:
+#    mongo         — MongoDB 7 database
+#    python-server — FastAPI ML service (port 8000, internal only)
+#    go-server     — Gin REST API (port 8080, public)
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7.0
+    container_name: fedlearn-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASS:-secret}
+      MONGO_INITDB_DATABASE: fedlearn
+    ports:
+      - "27017:27017"           # expose for local tooling (Compass, etc.)
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - fedlearn-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Python ML Server ─────────────────────────────────────────────────────────
+  python-server:
+    build:
+      context: ./python-server
+      dockerfile: Dockerfile
+    container_name: fedlearn-python
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "8000:8000"             # exposed for debugging; not required in prod
+    networks:
+      - fedlearn-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── Go Main Server ────────────────────────────────────────────────────────────
+  go-server:
+    build:
+      context: ./go-server
+      dockerfile: Dockerfile
+    container_name: fedlearn-go
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      python-server:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      GIN_MODE: release
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASS:-secret}@mongo:27017/fedlearn?authSource=admin
+      DB_NAME: fedlearn
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      PYTHON_SERVER_URL: http://python-server:8000
+      PORT: 8080
+      TRUSTED_PROXIES: 127.0.0.1,::1,172.16.0.0/12
+    ports:
+      - "8080:8080"             # public API port
+    networks:
+      - fedlearn-net
+
+volumes:
+  mongo_data:
+
+networks:
+  fedlearn-net:
+    driver: bridge

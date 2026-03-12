@@ -1,0 +1,159 @@
+# FedLearn API — REST Client test file
+# Install the "REST Client" VS Code extension to run these requests.
+# Set @token after logging in by copying the token from the login response.
+
+@base = http://localhost:8080/api/v1
+@token = PASTE_JWT_TOKEN_HERE
+
+
+### ─── Health ────────────────────────────────────────────────────────────────
+
+GET http://localhost:8080/health
+
+
+### ─── Auth ──────────────────────────────────────────────────────────────────
+
+# Register a leader
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Alice Leader",
+  "email": "alice@example.com",
+  "password": "password123",
+  "role": "leader"
+}
+
+###
+
+# Register a member
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Bob Member",
+  "email": "bob@example.com",
+  "password": "password123",
+  "role": "member"
+}
+
+###
+
+# Login (copy the returned token into @token above)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "password123"
+}
+
+
+### ─── Teams ──────────────────────────────────────────────────────────────────
+
+# Create a team  [leader only]
+POST {{base}}/teams
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Team Alpha"
+}
+
+###
+
+# Get my team  [any authenticated user]
+GET {{base}}/teams/my
+Authorization: Bearer {{token}}
+
+###
+
+# Add a member to the team  [leader only]
+POST {{base}}/teams/members
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "member_email": "bob@example.com"
+}
+
+###
+
+# Remove a member from the team  [leader only]
+# Replace :memberId with the ObjectID of the member
+DELETE {{base}}/teams/members/MEMBER_OBJECT_ID
+Authorization: Bearer {{token}}
+
+
+### ─── Models ─────────────────────────────────────────────────────────────────
+
+# Upload a sklearn .pkl model  [leader only]
+# Multipart form — use a real .pkl file path
+POST {{base}}/models/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="name"
+
+My Logistic Regression
+------Boundary
+Content-Disposition: form-data; name="file"; filename="model.pkl"
+Content-Type: application/octet-stream
+
+< /home/igris/Desktop/drumstick/test_model.pkl
+------Boundary--
+
+###
+
+# Set hyperparameters on the current model  [leader only]
+PUT {{base}}/models/parameters
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "parameters": {
+    "C": 1.0,
+    "max_iter": 300,
+    "tol": 0.001
+  }
+}
+
+###
+
+# Get the current model info  [any team member]
+GET {{base}}/models/current
+Authorization: Bearer {{token}}
+
+
+### ─── Training ───────────────────────────────────────────────────────────────
+
+# Start a training run  [member only]
+# Multipart form — use a real .csv file path
+POST {{base}}/training/start
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="target_column"
+
+label
+------Boundary
+Content-Disposition: form-data; name="file"; filename="data.csv"
+Content-Type: text/csv
+
+< /home/igris/Desktop/drumstick/test_data.csv
+------Boundary--
+
+###
+
+# Get training history  [any team member]
+GET {{base}}/training/history
+Authorization: Bearer {{token}}
+
+###
+
+# Get a specific training run by ID  [any team member]
+# Replace RUN_OBJECT_ID with the _id from the training run
+GET {{base}}/training/RUN_OBJECT_ID
+Authorization: Bearer {{token}}

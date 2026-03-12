@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FedLearn — AI Control Room</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="shortcut icon" href="/assets/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/plugin/relativeTime.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ── Base ────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+body   { font-family: 'Outfit', sans-serif; background: #0f1b3d; color: #c8d8f0; }
+h1,h2,.syne { font-family: 'Syne', sans-serif; }
+.mono  { font-family: 'Fira Code', monospace; }
+[x-cloak]{ display:none !important; }
+
+/* ── CSS vars ────────────────────────────────────────────────── */
+:root {
+  --cyan:    #00e5ff;
+  --purple:  #7b2fff;
+  --green:   #00ff9d;
+  --bg:      #0f1b3d;
+  --s1:      #15264e;
+  --s2:      #1c325f;
+  --s3:      #244173;
+  --border:  rgba(255,255,255,0.06);
+  --border-glow: rgba(0,229,255,0.15);
+  --text:    #ecf4ff;
+  --muted:   #9fb3d0;
+  --dimmed:  #6f85a8;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────── */
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background: var(--s1); }
+::-webkit-scrollbar-thumb { background: #1c2d45; border-radius:99px; }
+::-webkit-scrollbar-thumb:hover { background: #2a3f5e; }
+
+/* ── Card / glass ────────────────────────────────────────────── */
+.glass {
+  background: linear-gradient(135deg, rgba(30,53,98,0.62) 0%, rgba(22,40,76,0.72) 100%);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(20px);
+  position: relative; overflow: hidden;
+}
+.glass::before {
+  content:''; position:absolute; inset:0; border-radius:inherit;
+  background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(0,229,255,0.05) 0%, transparent 65%);
+  opacity:0; transition: opacity 0.4s; pointer-events:none; z-index:0;
+}
+.glass:hover::before { opacity:1; }
+.glass > * { position: relative; z-index:1; }
+
+/* scan-line edge on active cards */
+.glass-glow {
+  background: linear-gradient(135deg, rgba(30,53,98,0.62) 0%, rgba(22,40,76,0.72) 100%);
+  border: 1px solid rgba(0,229,255,0.18);
+  border-radius: 1.25rem;
+  box-shadow: 0 0 0 1px rgba(0,229,255,0.06), 0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+  position: relative; overflow: hidden;
+}
+.glass-glow::after {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background: linear-gradient(90deg, transparent, rgba(0,229,255,0.4), transparent);
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.btn-cyber {
+  display:inline-flex; align-items:center; justify-content:center; gap:0.5rem;
+  font-family:'Outfit',sans-serif; font-weight:600; font-size:0.875rem;
+  padding:0.7rem 1.5rem; border-radius:0.875rem; border:none; cursor:pointer;
+  background: linear-gradient(135deg, #00b8d4 0%, #006fff 60%, #7b2fff 100%);
+  color:#fff;
+  box-shadow: 0 0 20px rgba(0,111,255,0.35), 0 4px 12px rgba(0,0,0,0.4);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.btn-cyber:hover   { transform:translateY(-1px) scale(1.02); box-shadow:0 0 30px rgba(0,111,255,0.5),0 6px 20px rgba(0,0,0,0.5); }
+.btn-cyber:active  { transform:translateY(0) scale(0.98); }
+.btn-cyber:disabled{ opacity:0.5; cursor:not-allowed; transform:none; }
+
+.btn-ghost {
+  display:inline-flex; align-items:center; justify-content:center; gap:0.5rem;
+  font-family:'Outfit',sans-serif; font-weight:500; font-size:0.875rem;
+  padding:0.65rem 1.25rem; border-radius:0.875rem; cursor:pointer;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+  color:#94a3b8; transition:all 0.15s;
+}
+.btn-ghost:hover { background:rgba(255,255,255,0.08); border-color:rgba(0,229,255,0.2); color:#e2e8f0; }
+
+.btn-danger {
+  display:inline-flex; align-items:center; justify-content:center;
+  font-family:'Outfit',sans-serif; font-weight:500; font-size:0.78rem;
+  padding:0.35rem 0.85rem; border-radius:0.625rem; cursor:pointer;
+  background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.2);
+  color:#f87171; transition:all 0.15s;
+}
+.btn-danger:hover { background:rgba(239,68,68,0.18); }
+
+/* ── Inputs ──────────────────────────────────────────────────── */
+.inp {
+  display:block; width:100%;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+  color:#e2e8f0; padding:0.7rem 1rem; border-radius:0.875rem;
+  font-family:'Outfit',sans-serif; font-size:0.875rem;
+  transition:all 0.2s; outline:none;
+}
+.inp:focus { border-color:rgba(0,229,255,0.5); box-shadow:0 0 0 3px rgba(0,229,255,0.1); background:rgba(0,229,255,0.03); }
+.inp::placeholder { color:#86a0c3; }
+.inp-label { display:block; font-size:0.73rem; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:#b3c4dc; margin-bottom:0.4rem; }
+
+/* ── Badges ──────────────────────────────────────────────────── */
+.badge { display:inline-flex; align-items:center; padding:0.15rem 0.6rem; border-radius:9999px; font-size:0.72rem; font-weight:600; letter-spacing:0.04em; border:1px solid; }
+
+/* ── Nav links ───────────────────────────────────────────────── */
+.nav-item {
+  display:flex; align-items:center; gap:0.875rem;
+  padding:0.65rem 0.875rem; border-radius:0.875rem;
+  font-size:0.875rem; font-weight:500; color:#b3c4dc;
+  cursor:pointer; transition:all 0.18s; text-decoration:none; position:relative;
+}
+.nav-item:hover { background:rgba(255,255,255,0.04); color:#94a3b8; }
+.nav-item.active {
+  background: linear-gradient(135deg, rgba(0,229,255,0.1) 0%, rgba(123,47,255,0.08) 100%);
+  border:1px solid rgba(0,229,255,0.15);
+  color: var(--cyan);
+  box-shadow: 0 0 20px rgba(0,229,255,0.06), inset 0 1px 0 rgba(0,229,255,0.1);
+}
+.nav-item.active::before {
+  content:''; position:absolute; left:0; top:20%; bottom:20%;
+  width:2px; background:var(--cyan); border-radius:99px;
+  box-shadow:0 0 8px var(--cyan);
+}
+
+/* ── Stat card ───────────────────────────────────────────────── */
+.stat-num { font-family:'Syne',sans-serif; font-size:2.25rem; font-weight:800; line-height:1; letter-spacing:-0.02em; }
+
+/* ── Spinner ─────────────────────────────────────────────────── */
+@keyframes spin { to { transform:rotate(360deg); } }
+.spin-ring {
+  display:inline-block; width:1.1rem; height:1.1rem; border-radius:50%;
+  border:2px solid rgba(255,255,255,0.15); border-top-color:#fff;
+  animation:spin 0.65s linear infinite;
+}
+
+/* ── Pulse dot ───────────────────────────────────────────────── */
+@keyframes pulse-glow { 0%,100%{opacity:1;box-shadow:0 0 6px currentColor} 50%{opacity:0.5;box-shadow:0 0 2px currentColor} }
+.pulse-dot { width:7px; height:7px; border-radius:50%; animation:pulse-glow 2s ease-in-out infinite; }
+
+/* ── Scan line ───────────────────────────────────────────────── */
+@keyframes scan { 0%{transform:translateY(-100%)} 100%{transform:translateY(400%)} }
+.scan-overlay { pointer-events:none; position:absolute; inset:0; overflow:hidden; border-radius:inherit; }
+.scan-overlay::after {
+  content:''; position:absolute; left:0; right:0; height:40%; top:0;
+  background: linear-gradient(180deg,transparent 0%,rgba(0,229,255,0.03) 40%,rgba(0,229,255,0.06) 50%,rgba(0,229,255,0.03) 60%,transparent 100%);
+  animation:scan 6s linear infinite;
+}
+
+/* ── Table ───────────────────────────────────────────────────── */
+.data-table { width:100%; border-collapse:separate; border-spacing:0; }
+.data-table thead th { padding:0.75rem 1rem; text-align:left; font-size:0.7rem; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color:#86a0c3; border-bottom:1px solid var(--border); }
+.data-table tbody tr { transition:background 0.15s; }
+.data-table tbody tr:hover { background:rgba(0,229,255,0.025); }
+.data-table tbody td { padding:0.75rem 1rem; font-size:0.85rem; border-bottom:1px solid rgba(255,255,255,0.025); }
+
+/* ── Loader ──────────────────────────────────────────────────── */
+#app-loader {
+  position:fixed; inset:0; z-index:9999;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:#0f1b3d;
+}
+#app-loader .loader-grid {
+  position:absolute; inset:0;
+  background-image: linear-gradient(rgba(0,229,255,0.04) 1px,transparent 1px), linear-gradient(90deg,rgba(0,229,255,0.04) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse at center,black 20%,transparent 75%);
+}
+
+/* ── Auth bg ─────────────────────────────────────────────────── */
+.auth-bg {
+  position:fixed; inset:0; z-index:0;
+  background: radial-gradient(ellipse at 15% 25%, rgba(0,229,255,0.09) 0%, transparent 35%),
+              radial-gradient(ellipse at 85% 75%, rgba(123,47,255,0.12) 0%, transparent 35%),
+              radial-gradient(ellipse at 50% 50%, rgba(44,86,150,0.58) 0%, transparent 70%),
+              #0f1b3d;
+}
+.auth-grid {
+  position:fixed; inset:0; z-index:0;
+  background-image: linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px), linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);
+}
+
+/* ── App sidebar bg ──────────────────────────────────────────── */
+.sidebar-bg {
+  background: linear-gradient(180deg,#17305f 0%,#12264d 100%);
+  border-right:1px solid rgba(0,229,255,0.06);
+}
+
+/* ── Main area bg ────────────────────────────────────────────── */
+.main-bg { background:#152a54; }
+
+/* ── Header ──────────────────────────────────────────────────── */
+.topbar {
+  background:rgba(20,37,74,0.78); backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(0,229,255,0.06);
+}
+
+/* Glow text */
+.glow-text { color:var(--cyan); text-shadow:0 0 20px rgba(0,229,255,0.5); }
+.glow-text-sm { color:var(--cyan); text-shadow:0 0 12px rgba(0,229,255,0.4); }
+
+/* File upload zone */
+.upload-zone {
+  border:1.5px dashed rgba(0,229,255,0.2); border-radius:1rem; padding:1.25rem;
+  background:rgba(0,229,255,0.02); color:#b3c4dc; cursor:pointer;
+  transition:all 0.2s; display:flex; align-items:center; gap:0.75rem;
+  font-size:0.875rem;
+}
+.upload-zone:hover { border-color:rgba(0,229,255,0.5); background:rgba(0,229,255,0.05); color:#94a3b8; }
+
+/* Info / error / success boxes */
+.box-info    { background:rgba(0,229,255,0.06); border:1px solid rgba(0,229,255,0.15); border-radius:0.875rem; padding:0.875rem 1rem; color:#67d8ef; font-size:0.875rem; }
+.box-error   { background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.2);  border-radius:0.875rem; padding:0.875rem 1rem; color:#fca5a5; font-size:0.875rem; }
+.box-success { background:rgba(0,255,157,0.06); border:1px solid rgba(0,255,157,0.18); border-radius:0.875rem; padding:0.875rem 1rem; color:#6ee7b7; font-size:0.875rem; }
+
+/* Section title */
+.sec-title { font-family:'Syne',sans-serif; font-size:1.125rem; font-weight:700; color:#c8d8f0; }
+.sec-sub   { font-size:0.85rem; color:#9ab0cf; margin-top:0.25rem; }
+</style>
+</head>
+
+<body>
+<!-- ── Neural canvas background ─────────────────────────────── -->
+<canvas id="neural-bg" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.4;"></canvas>
+
+<!-- ── Toast container ──────────────────────────────────────── -->
+<div id="toast-container" class="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2 items-end pointer-events-none"></div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!--  FULL-SCREEN LOADER                                        -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div id="app-loader">
+  <div class="loader-grid"></div>
+  <div class="relative z-10 flex flex-col items-center gap-10">
+
+    <!-- Spinning rings SVG -->
+    <div class="relative w-32 h-32">
+      <svg id="loader-svg" viewBox="0 0 120 120" class="w-full h-full" style="overflow:visible">
+        <!-- Outer orbit -->
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(0,229,255,0.06)" stroke-width="1"/>
+        <circle id="ring1" cx="60" cy="60" r="52" fill="none" stroke="url(#grad1)" stroke-width="1.5"
+          stroke-dasharray="80 246" stroke-linecap="round"/>
+        <!-- Mid orbit -->
+        <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(123,47,255,0.06)" stroke-width="1"/>
+        <circle id="ring2" cx="60" cy="60" r="38" fill="none" stroke="url(#grad2)" stroke-width="1.5"
+          stroke-dasharray="55 184" stroke-linecap="round"/>
+        <!-- Inner orbit -->
+        <circle cx="60" cy="60" r="24" fill="none" stroke="rgba(0,255,157,0.06)" stroke-width="1"/>
+        <circle id="ring3" cx="60" cy="60" r="24" fill="none" stroke="url(#grad3)" stroke-width="1.5"
+          stroke-dasharray="30 121" stroke-linecap="round"/>
+        <!-- Center -->
+        <circle cx="60" cy="60" r="6" fill="rgba(0,229,255,0.15)" stroke="#00e5ff" stroke-width="1.5"/>
+        <circle cx="60" cy="60" r="2.5" fill="#00e5ff"/>
+        <!-- Dots on rings -->
+        <circle id="dot1" cx="112" cy="60" r="3" fill="#00e5ff" filter="url(#glow-c)"/>
+        <circle id="dot2" cx="98"  cy="60" r="2.5" fill="#7b2fff" filter="url(#glow-p)"/>
+        <circle id="dot3" cx="84"  cy="60" r="2" fill="#00ff9d" filter="url(#glow-g)"/>
+        <!-- Defs -->
+        <defs>
+          <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#00e5ff" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#00e5ff" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#7b2fff" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#7b2fff" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#7b2fff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="grad3" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#00ff9d" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#00ff9d" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#00ff9d" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="glow-c"><feGaussianBlur stdDeviation="2" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter>
+          <filter id="glow-p"><feGaussianBlur stdDeviation="2" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter>
+          <filter id="glow-g"><feGaussianBlur stdDeviation="2" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter>
+        </defs>
+      </svg>
+    </div>
+
+    <!-- Text -->
+    <div class="text-center" id="loader-text">
+      <div class="syne text-3xl font-extrabold tracking-tight text-white">FedLearn</div>
+      <div class="mt-2 text-xs uppercase tracking-[0.4em] text-[#8ea8ca] mono">Initializing workspace</div>
+    </div>
+
+    <!-- Pulsing progress dots -->
+    <div class="flex gap-2" id="loader-dots">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#00e5ff]"></span>
+      <span class="w-1.5 h-1.5 rounded-full bg-[#7b2fff]"></span>
+      <span class="w-1.5 h-1.5 rounded-full bg-[#00ff9d]"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!--  ALPINE ROOT                                               -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div x-data="app()" x-init="init()" x-cloak style="position:relative;z-index:1;">
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--  AUTH SCREEN                                              -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <template x-if="!isAuthenticated">
+    <main class="relative min-h-screen flex items-center">
+      <div class="auth-bg"></div>
+      <div class="auth-grid"></div>
+
+      <div class="relative z-10 mx-auto grid min-h-screen w-full max-w-7xl items-center gap-16 px-6 py-12 lg:grid-cols-[1.15fr_0.85fr] lg:px-12">
+
+        <!-- Left: hero -->
+        <section class="hidden lg:block">
+          <div id="auth-hero">
+            <div class="inline-flex items-center gap-2.5 rounded-full border border-[rgba(0,229,255,0.15)] bg-[rgba(0,229,255,0.06)] px-4 py-2">
+              <span class="pulse-dot" style="background:#00ff9d;color:#00ff9d;"></span>
+              <span class="mono text-xs uppercase tracking-[0.28em] text-[#00e5ff]">Federated Learning Active</span>
+            </div>
+            <h1 class="syne mt-8 text-5xl font-extrabold leading-[1.05] tracking-tight text-white xl:text-6xl">
+              Decentralized<br>
+              <span style="background:linear-gradient(90deg,#00e5ff,#7b2fff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">AI Training</span><br>
+              at team scale.
+            </h1>
+            <p class="mt-6 max-w-lg text-lg leading-8" style="color:#4a6080;">
+              Collaborate on machine learning without sharing raw data. Each node trains locally — only weights travel the wire.
+            </p>
+            <div class="mt-12 grid gap-4 sm:grid-cols-3">
+              <div class="glass spotlight-card gsap-card p-5">
+                <div class="mono text-xs uppercase tracking-widest" style="color:#00e5ff;">Protocol</div>
+                <div class="syne mt-3 text-2xl font-bold text-white">FedAvg</div>
+                <div class="mt-1 text-sm" style="color:#9ab0cf;">Weighted global averaging</div>
+              </div>
+              <div class="glass spotlight-card gsap-card p-5">
+                <div class="mono text-xs uppercase tracking-widest" style="color:#7b2fff;">Privacy</div>
+                <div class="syne mt-3 text-2xl font-bold text-white">Local</div>
+                <div class="mt-1 text-sm" style="color:#9ab0cf;">Raw data never leaves nodes</div>
+              </div>
+              <div class="glass spotlight-card gsap-card p-5">
+                <div class="mono text-xs uppercase tracking-widest" style="color:#00ff9d;">Models</div>
+                <div class="syne mt-3 text-2xl font-bold text-white">sklearn</div>
+                <div class="mt-1 text-sm" style="color:#9ab0cf;">Linear, Ridge, Logistic…</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: auth card -->
+        <section class="mx-auto w-full max-w-md" x-data="authForm()">
+          <div class="glass-glow p-8" style="box-shadow:0 40px 120px rgba(0,0,0,0.7),0 0 60px rgba(0,229,255,0.04);">
+            <div class="scan-overlay"></div>
+
+            <!-- Logo -->
+            <div class="flex items-center gap-3 relative z-10">
+              <div class="flex h-11 w-11 items-center justify-center rounded-2xl flex-shrink-0" style="background:linear-gradient(135deg,#00b8d4,#006fff,#7b2fff);box-shadow:0 8px 24px rgba(0,111,255,0.4);">
+                <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M12 2L4 7v5c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V7L12 2z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <div class="syne text-lg font-bold text-white">FedLearn</div>
+                <div class="mono text-[10px] uppercase tracking-[0.3em]" style="color:#8ea8ca;">AI Control Room</div>
+              </div>
+            </div>
+
+            <!-- Tab toggle -->
+            <div class="relative z-10 mt-8 flex rounded-xl p-1" style="background:rgba(20,37,74,0.55);border:1px solid rgba(219,233,255,0.18);">
+              <button @click="isLogin=true"  :class="isLogin  ?'bg-[#0c1a2e] text-white border border-[rgba(0,229,255,0.15)] shadow-lg':'text-[#9ab0cf]'" class="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all duration-200">Sign in</button>
+              <button @click="isLogin=false" :class="!isLogin ?'bg-[#0c1a2e] text-white border border-[rgba(0,229,255,0.15)] shadow-lg':'text-[#9ab0cf]'" class="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all duration-200">Register</button>
+            </div>
+
+            <!-- Form fields -->
+            <div class="relative z-10 mt-7 space-y-4">
+              <div x-show="!isLogin" x-transition>
+                <label class="inp-label">Full Name</label>
+                <input type="text" x-model="fields.name" placeholder="Jane Smith" class="inp" autocomplete="name">
+              </div>
+              <div>
+                <label class="inp-label">Email</label>
+                <input type="email" x-model="fields.email" placeholder="you@example.com" class="inp" autocomplete="email">
+              </div>
+              <div>
+                <label class="inp-label">Password</label>
+                <input type="password" x-model="fields.password" placeholder="6+ characters" class="inp" autocomplete="current-password">
+              </div>
+              <div x-show="!isLogin" x-transition>
+                <label class="inp-label">Role</label>
+                <div class="grid grid-cols-2 gap-3 mt-1">
+                  <label :class="fields.role==='leader'?'border-[rgba(0,229,255,0.4)] bg-[rgba(0,229,255,0.06)]':'border-[rgba(255,255,255,0.07)]'" class="flex cursor-pointer gap-3 rounded-xl border p-4 transition hover:border-[rgba(0,229,255,0.2)]">
+                    <input type="radio" name="role" value="leader" x-model="fields.role" class="mt-0.5 accent-[#00e5ff]">
+                    <span><span class="block text-sm font-semibold text-white">Leader</span><span class="text-xs" style="color:#9ab0cf;">Create team &amp; model</span></span>
+                  </label>
+                  <label :class="fields.role==='member'?'border-[rgba(123,47,255,0.4)] bg-[rgba(123,47,255,0.06)]':'border-[rgba(255,255,255,0.07)]'" class="flex cursor-pointer gap-3 rounded-xl border p-4 transition hover:border-[rgba(123,47,255,0.2)]">
+                    <input type="radio" name="role" value="member" x-model="fields.role" class="mt-0.5 accent-[#7b2fff]">
+                    <span><span class="block text-sm font-semibold text-white">Member</span><span class="text-xs" style="color:#9ab0cf;">Submit training data</span></span>
+                  </label>
+                </div>
+              </div>
+              <div x-show="error" class="box-error" x-text="error"></div>
+              <button @click="submit()" :disabled="loading" class="btn-cyber w-full py-3 mt-1 text-base">
+                <span x-show="loading" class="spin-ring"></span>
+                <span x-text="loading?'':(isLogin?'Enter Control Room':'Create Account')"></span>
+              </button>
+              <div class="flex items-center justify-between border-t pt-5 text-sm" style="border-color:rgba(255,255,255,0.06);">
+                <span style="color:#9ab0cf;" x-text="isLogin?'No account yet?':'Already registered?'"></span>
+                <button @click="isLogin=!isLogin" class="font-semibold transition" style="color:#00e5ff;" onmouseover="this.style.color='#67e8f9'" onmouseout="this.style.color='#00e5ff'" x-text="isLogin?'Create one':'Sign in'"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </template>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!--  APP SHELL                                                 -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <template x-if="isAuthenticated">
+    <div class="min-h-screen flex" style="background:#152a54;">
+
+      <!-- Mobile sidebar overlay -->
+      <div x-show="sidebarOpen" @click="sidebarOpen=false" class="fixed inset-0 z-40 lg:hidden" style="background:rgba(2,8,16,0.85);backdrop-filter:blur(8px);"></div>
+
+      <!-- Mobile sidebar panel -->
+      <div x-show="sidebarOpen" class="fixed inset-y-0 left-0 z-50 w-72 flex flex-col sidebar-bg shadow-2xl lg:hidden"
+           x-transition:enter="transition ease-out duration-250" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
+           x-transition:leave="transition ease-in duration-200"  x-transition:leave-start="translate-x-0"  x-transition:leave-end="-translate-x-full">
+        <!-- Logo -->
+        <div class="flex h-18 items-center gap-3 px-6 py-5 border-b" style="border-color:rgba(0,229,255,0.06);">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl flex-shrink-0" style="background:linear-gradient(135deg,#00b8d4,#7b2fff);">
+            <svg class="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L4 7v5c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V7L12 2z" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="syne text-base font-bold text-white">FedLearn</div>
+        </div>
+        <nav class="flex-1 overflow-y-auto px-4 py-5 space-y-1">
+          <template x-for="link in navLinks" :key="link.href">
+            <a href="#" @click.prevent="page=link.href;sidebarOpen=false" :class="page===link.href?'active':''" class="nav-item">
+              <span class="h-5 w-5 flex-shrink-0" x-html="link.icon"></span>
+              <span x-text="link.name"></span>
+            </a>
+          </template>
+        </nav>
+        <!-- User footer -->
+        <div class="px-4 py-4 border-t" style="border-color:rgba(0,229,255,0.06);">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold text-white syne" style="background:linear-gradient(135deg,#00b8d4,#7b2fff);" x-text="user.name?user.name.charAt(0).toUpperCase():'?'"></div>
+            <div class="flex-1 min-w-0"><div class="text-sm font-semibold text-white truncate" x-text="user.name||user.email"></div><div class="mono text-[10px] uppercase tracking-widest" style="color:#8ea8ca;" x-text="user.role"></div></div>
+            <button @click="logout()" title="Sign out" style="color:#8ea8ca;transition:color 0.15s;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#8ea8ca'">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop sidebar -->
+      <aside class="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col sidebar-bg" style="z-index:30;">
+        <!-- Logo -->
+        <div class="flex h-20 items-center gap-3 px-6 border-b" style="border-color:rgba(0,229,255,0.06);">
+          <div class="flex h-10 w-10 items-center justify-center rounded-2xl flex-shrink-0" style="background:linear-gradient(135deg,#00b8d4,#006fff,#7b2fff);box-shadow:0 4px 18px rgba(0,111,255,0.35);">
+            <svg class="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L4 7v5c0 5.25 3.5 10.15 8 11.35C16.5 22.15 20 17.25 20 12V7L12 2z" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div>
+            <div class="syne text-xl font-extrabold text-white tracking-tight">FedLearn</div>
+            <div class="mono text-[9px] uppercase tracking-[0.3em]" style="color:#728fb7;">AI Control Room</div>
+          </div>
+        </div>
+        <!-- Nav -->
+        <nav class="flex-1 overflow-y-auto px-4 py-6 space-y-1">
+          <template x-for="link in navLinks" :key="link.href">
+            <a href="#" @click.prevent="page=link.href" :class="page===link.href?'active':''" class="nav-item">
+              <span class="h-5 w-5 flex-shrink-0" x-html="link.icon"></span>
+              <span x-text="link.name"></span>
+            </a>
+          </template>
+        </nav>
+        <!-- System status -->
+        <div class="px-4 py-3 mx-4 mb-4 rounded-2xl" style="background:rgba(0,229,255,0.04);border:1px solid rgba(0,229,255,0.08);">
+          <div class="mono text-[9px] uppercase tracking-[0.25em] mb-2" style="color:#7896bb;">System Status</div>
+          <div class="flex items-center gap-2 text-xs" style="color:#4a6080;">
+            <span class="pulse-dot" style="background:#00ff9d;color:#00ff9d;"></span>
+            <span>Backend online</span>
+          </div>
+        </div>
+        <!-- User footer -->
+        <div class="px-4 py-4 border-t" style="border-color:rgba(0,229,255,0.06);">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold text-white syne" style="background:linear-gradient(135deg,#00b8d4,#7b2fff);" x-text="user.name?user.name.charAt(0).toUpperCase():'?'"></div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-semibold text-white truncate" x-text="user.name||user.email"></div>
+              <div class="mono text-[10px] uppercase tracking-widest" style="color:#8ea8ca;" x-text="user.role"></div>
+            </div>
+            <button @click="logout()" title="Sign out" style="color:#8ea8ca;transition:color 0.15s;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#8ea8ca'">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/></svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ── Main content ──────────────────────────────────── -->
+      <div class="flex flex-1 flex-col lg:pl-72">
+
+        <!-- Topbar -->
+        <header class="topbar sticky top-0 z-20 flex h-16 items-center gap-4 px-5 lg:h-[72px] lg:px-10">
+          <button @click="sidebarOpen=true" class="lg:hidden text-[#8ea8ca] hover:text-[#00e5ff] transition">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+          </button>
+          <div class="flex-1">
+            <div class="mono text-[10px] uppercase tracking-[0.3em]" style="color:#7896bb;">Federated Learning Workspace</div>
+            <h1 class="syne text-xl font-bold text-white leading-tight" x-text="pageTitle"></h1>
+          </div>
+          <!-- Role badge -->
+          <span :class="isLeader?'text-[#00e5ff] bg-[rgba(0,229,255,0.08)] border-[rgba(0,229,255,0.2)]':'text-[#7b2fff] bg-[rgba(123,47,255,0.08)] border-[rgba(123,47,255,0.2)]'" class="badge hidden sm:inline-flex capitalize" x-text="user.role"></span>
+          <!-- Team badge -->
+          <template x-if="team">
+            <span class="hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium" style="background:rgba(0,255,157,0.06);border:1px solid rgba(0,255,157,0.15);color:#00ff9d;">
+              <span class="pulse-dot" style="background:#00ff9d;color:#00ff9d;"></span>
+              <span x-text="team.name"></span>
+            </span>
+          </template>
+        </header>
+
+        <!-- Page content -->
+        <main class="flex-1 p-5 lg:p-10">
+          <div class="max-w-[1280px] mx-auto">
+
+          <!-- ════════════════════════════════════════════════ -->
+          <!--  DASHBOARD                                       -->
+          <!-- ════════════════════════════════════════════════ -->
+          <div x-show="page==='dashboard'" class="space-y-6">
+
+            <!-- Stat row -->
+            <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div class="glass spotlight-card gsap-stat p-5">
+                <div class="scan-overlay"></div>
+                <div class="mono text-[10px] uppercase tracking-[0.2em]" style="color:#00e5ff;">Global Score</div>
+                <div class="stat-num mt-2 glow-text-sm"
+                  :data-counter="(latestScore()*100).toFixed(1)"
+                  data-dec="1" data-suffix="%" x-text="model&&model.global_weights?(latestScore()*100).toFixed(1)+'%':'—'"></div>
+                <div class="mt-1 text-xs" style="color:#86a0c3;">Latest completed run</div>
+              </div>
+              <div class="glass spotlight-card gsap-stat p-5">
+                <div class="scan-overlay"></div>
+                <div class="mono text-[10px] uppercase tracking-[0.2em]" style="color:#7b2fff;">FL Rounds</div>
+                <div class="stat-num mt-2" style="color:#7b2fff;text-shadow:0 0 20px rgba(123,47,255,0.5);"
+                  :data-counter="model?model.round:0" x-text="model?model.round:0"></div>
+                <div class="mt-1 text-xs" style="color:#86a0c3;">FedAvg aggregations</div>
+              </div>
+              <div class="glass spotlight-card gsap-stat p-5">
+                <div class="scan-overlay"></div>
+                <div class="mono text-[10px] uppercase tracking-[0.2em]" style="color:#00ff9d;">Team Size</div>
+                <div class="stat-num mt-2" style="color:#00ff9d;text-shadow:0 0 20px rgba(0,255,157,0.5);"
+                  :data-counter="team?members.length+1:0" x-text="team?members.length+1:0"></div>
+                <div class="mt-1 text-xs" style="color:#86a0c3;">Leader + members</div>
+              </div>
+              <div class="glass spotlight-card gsap-stat p-5">
+                <div class="scan-overlay"></div>
+                <div class="mono text-[10px] uppercase tracking-[0.2em]" style="color:#f59e0b;">Total Rows</div>
+                <div class="stat-num mt-2" style="color:#f59e0b;text-shadow:0 0 20px rgba(245,158,11,0.5);"
+                  :data-counter="totalRows()" x-text="totalRows().toLocaleString()"></div>
+                <div class="mt-1 text-xs" style="color:#86a0c3;">Across all runs</div>
+              </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <div class="glass spotlight-card gsap-card lg:col-span-2 p-6">
+                <div class="scan-overlay"></div>
+                <div class="flex items-center justify-between mb-1">
+                  <div class="sec-title">Global Model Score</div>
+                  <div class="mono text-xs" style="color:#86a0c3;">per round</div>
+                </div>
+                <div class="sec-sub">Federated averaging convergence</div>
+                <div class="mt-5 h-56">
+                  <template x-if="history.length===0">
+                    <div class="flex h-full items-center justify-center" style="color:#86a0c3;">
+                      <div class="text-center"><div class="mono text-xs uppercase tracking-widest mb-2">No Data</div><div class="text-sm">Start a training run to see metrics</div></div>
+                    </div>
+                  </template>
+                  <canvas id="accuracyChart" x-show="history.length>0"></canvas>
+                </div>
+              </div>
+              <div class="glass spotlight-card gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="sec-title mb-1">Member Contributions</div>
+                <div class="sec-sub">Data rows by member</div>
+                <div class="mt-5 h-56">
+                  <template x-if="!history.filter(r=>r.status==='completed').length">
+                    <div class="flex h-full items-center justify-center" style="color:#86a0c3;"><div class="text-sm text-center">No completed runs yet</div></div>
+                  </template>
+                  <canvas id="contributionChart" x-show="history.filter(r=>r.status==='completed').length>0"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Activity table -->
+            <div class="glass gsap-card overflow-hidden">
+              <div class="scan-overlay"></div>
+              <div class="flex items-center justify-between px-6 py-4 border-b" style="border-color:rgba(255,255,255,0.04);">
+                <div class="sec-title">Recent Activity</div>
+                <button @click="page='training'" class="mono text-xs uppercase tracking-widest transition" style="color:#00e5ff;" onmouseover="this.style.color='#67e8f9'" onmouseout="this.style.color='#00e5ff'">View all →</button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="data-table">
+                  <thead><tr>
+                    <th>Member</th><th>Round</th><th>Status</th><th>Score</th><th>Rows</th><th>When</th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="history.length===0">
+                      <tr><td colspan="6" class="py-10 text-center" style="color:#86a0c3;">No training activity yet</td></tr>
+                    </template>
+                    <template x-for="run in history.slice(0,8)" :key="run.id">
+                      <tr>
+                        <td class="font-medium text-white" x-text="getMemberName(run.member_id)"></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.round"></td>
+                        <td><span class="badge" :class="statusClass(run.status)" x-text="run.status.replace('_',' ')"></span></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.metrics&&run.metrics.score!=null?(run.metrics.score*100).toFixed(2)+'%':'—'"></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.data_size?run.data_size.toLocaleString():'—'"></td>
+                        <td style="color:#86a0c3;" x-text="dayjs(run.created_at).fromNow()"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Onboarding hints -->
+            <template x-if="!team">
+              <div class="box-info gsap-card" x-text="isLeader?'Getting started: Go to Team → create your team, then upload a model under Model.':'Waiting: A team leader must add your email ('+user.email+') to their team.'"></div>
+            </template>
+            <template x-if="team&&!model">
+              <div class="box-info gsap-card">Leader must upload a scikit-learn <span class="mono">.pkl</span> model in the <strong>Model</strong> tab before training can begin.</div>
+            </template>
+          </div>
+
+          <!-- ════════════════════════════════════════════════ -->
+          <!--  TEAM                                            -->
+          <!-- ════════════════════════════════════════════════ -->
+          <div x-show="page==='team'" class="space-y-6">
+
+            <!-- No team — leader -->
+            <template x-if="!team&&isLeader">
+              <div class="glass gsap-card max-w-lg p-8">
+                <div class="scan-overlay"></div>
+                <div class="flex items-center gap-3 mb-6">
+                  <div class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.2);">
+                    <svg class="h-5 w-5" style="color:#00e5ff;" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                  </div>
+                  <div><div class="sec-title">Create Your Team</div><div class="sec-sub">Initialize a federated workspace</div></div>
+                </div>
+                <div class="space-y-4">
+                  <div><label class="inp-label">Team Name</label><input type="text" x-model="teamForm.name" placeholder="e.g. Medical Research Consortium" class="inp" @keydown.enter="createTeam()"></div>
+                  <div x-show="teamForm.error" class="box-error" x-text="teamForm.error"></div>
+                  <button @click="createTeam()" :disabled="teamForm.loading" class="btn-cyber w-full">
+                    <span x-show="teamForm.loading" class="spin-ring"></span>
+                    <span x-text="teamForm.loading?'Creating…':'Create Team'"></span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- No team — member -->
+            <template x-if="!team&&isMember">
+              <div class="glass gsap-card max-w-lg p-10 text-center">
+                <svg class="mx-auto h-14 w-14 mb-4" style="color:#7896bb;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                <div class="sec-title">Awaiting Team Assignment</div>
+                <p class="sec-sub mt-2">A leader must add your email <span class="mono" style="color:#00e5ff;" x-text="user.email"></span> to their team.</p>
+              </div>
+            </template>
+
+            <!-- Has team -->
+            <template x-if="team">
+              <div class="space-y-6">
+                <!-- Team info -->
+                <div class="glass-glow gsap-card p-6">
+                  <div class="scan-overlay"></div>
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <div class="mono text-xs uppercase tracking-widest mb-1" style="color:#86a0c3;">Active Team</div>
+                      <div class="syne text-2xl font-bold text-white" x-text="team.name"></div>
+                    </div>
+                    <span class="badge" style="color:#00ff9d;background:rgba(0,255,157,0.08);border-color:rgba(0,255,157,0.2);">
+                      <span class="pulse-dot mr-1.5" style="background:#00ff9d;color:#00ff9d;"></span>Active
+                    </span>
+                  </div>
+                  <div class="mt-5 grid grid-cols-3 gap-4">
+                    <div class="rounded-xl p-3" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);">
+                      <div class="mono text-[9px] uppercase tracking-widest" style="color:#86a0c3;">Leader</div>
+                      <div class="mt-1 text-sm font-semibold text-white truncate" x-text="leader?leader.name:'…'"></div>
+                    </div>
+                    <div class="rounded-xl p-3" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);">
+                      <div class="mono text-[9px] uppercase tracking-widest" style="color:#86a0c3;">Members</div>
+                      <div class="syne mt-1 text-xl font-bold" style="color:#7b2fff;" x-text="members.length"></div>
+                    </div>
+                    <div class="rounded-xl p-3" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);">
+                      <div class="mono text-[9px] uppercase tracking-widest" style="color:#86a0c3;">Created</div>
+                      <div class="mt-1 text-sm font-medium text-white" x-text="dayjs(team.created_at).format('MMM D, YYYY')"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Member list -->
+                <div class="glass gsap-card overflow-hidden">
+                  <div class="scan-overlay"></div>
+                  <div class="px-6 py-4 border-b" style="border-color:rgba(255,255,255,0.04);">
+                    <div class="sec-title">Members</div>
+                  </div>
+                  <ul class="divide-y" style="divide-color:rgba(255,255,255,0.03);">
+                    <!-- Leader row -->
+                    <template x-if="leader">
+                      <li class="flex items-center gap-4 px-6 py-4">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold syne" style="background:rgba(0,229,255,0.12);border:1px solid rgba(0,229,255,0.2);color:#00e5ff;" x-text="leader.name.charAt(0).toUpperCase()"></div>
+                        <div class="flex-1 min-w-0">
+                          <div class="font-semibold text-white" x-text="leader.name"></div>
+                          <div class="text-xs" style="color:#86a0c3;" x-text="leader.email"></div>
+                        </div>
+                        <span class="badge" style="color:#00e5ff;background:rgba(0,229,255,0.08);border-color:rgba(0,229,255,0.2);">Leader</span>
+                      </li>
+                    </template>
+                    <!-- Member rows -->
+                    <template x-for="m in members" :key="m.id">
+                      <li class="flex items-center gap-4 px-6 py-4">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold syne" style="background:rgba(123,47,255,0.12);border:1px solid rgba(123,47,255,0.2);color:#a78bfa;" x-text="m.name.charAt(0).toUpperCase()"></div>
+                        <div class="flex-1 min-w-0">
+                          <div class="font-semibold text-white" x-text="m.name"></div>
+                          <div class="text-xs" style="color:#86a0c3;" x-text="m.email"></div>
+                        </div>
+                        <span class="badge mr-2" style="color:#7b2fff;background:rgba(123,47,255,0.08);border-color:rgba(123,47,255,0.2);">Member</span>
+                        <template x-if="isLeader">
+                          <button @click="removeMember(m.id)" class="btn-danger">Remove</button>
+                        </template>
+                      </li>
+                    </template>
+                    <template x-if="members.length===0">
+                      <li class="px-6 py-10 text-center" style="color:#86a0c3;">No members yet. Add someone below.</li>
+                    </template>
+                  </ul>
+                </div>
+
+                <!-- Add member -->
+                <template x-if="isLeader">
+                  <div class="glass gsap-card p-6">
+                    <div class="scan-overlay"></div>
+                    <div class="sec-title">Add Member</div>
+                    <p class="sec-sub">User must have registered with role <span class="mono">member</span></p>
+                    <div class="mt-4 flex gap-3">
+                      <input type="email" x-model="memberForm.email" placeholder="member@example.com" class="inp flex-1" @keydown.enter="addMember()">
+                      <button @click="addMember()" :disabled="memberForm.loading" class="btn-cyber px-6">
+                        <span x-show="memberForm.loading" class="spin-ring"></span>
+                        <span x-text="memberForm.loading?'':'Add'"></span>
+                      </button>
+                    </div>
+                    <div x-show="memberForm.error" class="box-error mt-3" x-text="memberForm.error"></div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+
+          <!-- ════════════════════════════════════════════════ -->
+          <!--  MODEL                                           -->
+          <!-- ════════════════════════════════════════════════ -->
+          <div x-show="page==='model'" class="space-y-6">
+
+            <!-- Current model info -->
+            <template x-if="model">
+              <div class="glass-glow gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="flex items-start gap-4">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-2xl flex-shrink-0" style="background:rgba(123,47,255,0.12);border:1px solid rgba(123,47,255,0.2);">
+                    <svg class="h-6 w-6" style="color:#a78bfa;" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082"/></svg>
+                  </div>
+                  <div class="flex-1">
+                    <div class="syne text-xl font-bold text-white" x-text="model.name"></div>
+                    <div class="flex items-center gap-3 mt-1.5 flex-wrap">
+                      <span class="mono text-xs" style="color:#b3c4dc;" x-text="model.model_type"></span>
+                      <span class="badge" :class="model.status==='active'?'text-[#00ff9d] bg-[rgba(0,255,157,0.08)] border-[rgba(0,255,157,0.2)]':'text-amber-400 bg-amber-400/10 border-amber-400/20'" x-text="model.status"></span>
+                      <span class="mono text-xs" style="color:#86a0c3;">Round <span x-text="model.round"></span></span>
+                    </div>
+                  </div>
+                </div>
+                <!-- Weights summary -->
+                <template x-if="model.global_weights">
+                  <div class="mt-5 rounded-xl p-4" style="background:rgba(20,37,74,0.44);border:1px solid rgba(219,233,255,0.16);">
+                    <div class="mono text-[9px] uppercase tracking-widest mb-3" style="color:#86a0c3;">Current Global Weights</div>
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <div class="text-xs" style="color:#86a0c3;">Coef shape</div>
+                        <div class="mono mt-0.5" style="color:#00e5ff;" x-text="model.global_weights.coef?model.global_weights.coef.length+'×'+(model.global_weights.coef[0]?model.global_weights.coef[0].length:'?'):'—'"></div>
+                      </div>
+                      <div>
+                        <div class="text-xs" style="color:#86a0c3;">Intercept</div>
+                        <div class="mono mt-0.5 truncate text-xs" style="color:#a78bfa;" x-text="model.global_weights.intercept?'['+model.global_weights.intercept.map(v=>v.toFixed(3)).join(', ')+']':'—'"></div>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <!-- Params pills -->
+                <template x-if="model.parameters&&Object.keys(model.parameters).length">
+                  <div class="mt-4 rounded-xl p-4" style="background:rgba(20,37,74,0.44);border:1px solid rgba(219,233,255,0.16);">
+                    <div class="mono text-[9px] uppercase tracking-widest mb-3" style="color:#86a0c3;">Hyperparameters</div>
+                    <div class="flex flex-wrap gap-2">
+                      <template x-for="[k,v] in Object.entries(model.parameters)" :key="k">
+                        <span class="mono rounded-lg px-2.5 py-1 text-xs" style="background:rgba(123,47,255,0.1);border:1px solid rgba(123,47,255,0.2);color:#c4b5fd;">
+                          <span style="color:#a78bfa;" x-text="k"></span>=<span x-text="v"></span>
+                        </span>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- Upload model (leader) -->
+            <template x-if="isLeader">
+              <div class="glass gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="sec-title" x-text="model?'Replace Model':'Upload Model'"></div>
+                <p class="sec-sub mt-1">Upload a serialised scikit-learn <span class="mono">.pkl</span> — must expose <span class="mono">coef_</span> and <span class="mono">intercept_</span></p>
+                <div class="mt-5 space-y-4">
+                  <div><label class="inp-label">Model Name</label><input type="text" x-model="modelForm.name" placeholder="e.g. Logistic Regression v1" class="inp"></div>
+                  <div>
+                    <label class="inp-label">Model File (.pkl)</label>
+                    <label class="upload-zone mt-1">
+                      <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" style="color:#00e5ff;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                      <span x-text="modelForm.file?modelForm.file.name:'Choose .pkl file…'"></span>
+                      <input type="file" accept=".pkl" id="model-file-input" @change="handleModelFile($event)" class="sr-only">
+                    </label>
+                  </div>
+                  <div x-show="modelForm.error" class="box-error" x-text="modelForm.error"></div>
+                  <button @click="uploadModel()" :disabled="modelForm.loading" class="btn-cyber">
+                    <span x-show="modelForm.loading" class="spin-ring"></span>
+                    <span x-text="modelForm.loading?'Uploading & validating…':'Upload Model'"></span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- Set params (leader, if model exists) -->
+            <template x-if="isLeader&&model">
+              <div class="glass gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="sec-title">Hyperparameters</div>
+                <p class="sec-sub mt-1">JSON applied to every member's training run</p>
+                <div class="mt-5 space-y-4">
+                  <div><label class="inp-label">Parameters (JSON)</label><textarea x-model="paramsForm.raw" rows="5" class="inp mono" placeholder='{"C": 1.0, "max_iter": 200}'></textarea></div>
+                  <div class="box-info mono text-xs" style="line-height:1.7;">
+                    Allowed: C · alpha · l1_ratio · max_iter · tol · random_state · solver · penalty · loss · learning_rate · eta0 · n_iter_no_change · fit_intercept · warm_start · n_jobs · power_t
+                  </div>
+                  <div x-show="paramsForm.error" class="box-error" x-text="paramsForm.error"></div>
+                  <button @click="saveParams()" :disabled="paramsForm.loading" class="btn-cyber">
+                    <span x-show="paramsForm.loading" class="spin-ring"></span>
+                    <span x-text="paramsForm.loading?'Saving…':'Save Parameters'"></span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <!-- No model — member -->
+            <template x-if="!model&&isMember">
+              <div class="glass gsap-card p-12 text-center">
+                <svg class="mx-auto h-14 w-14 mb-4" style="color:#7896bb;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3"/></svg>
+                <div class="sec-title">No model uploaded yet</div>
+                <p class="sec-sub mt-2">The team leader must upload a model before training can begin.</p>
+              </div>
+            </template>
+          </div>
+
+          <!-- ════════════════════════════════════════════════ -->
+          <!--  TRAINING                                        -->
+          <!-- ════════════════════════════════════════════════ -->
+          <div x-show="page==='training'" class="space-y-6">
+
+            <!-- Start training (member only) -->
+            <template x-if="isMember">
+              <div class="glass-glow gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="sec-title">Start Training Run</div>
+                <p class="sec-sub mt-1">Upload your local CSV. Only weights leave your node — raw data stays private.</p>
+
+                <template x-if="!team"><div class="box-info mt-4">You must be assigned to a team first.</div></template>
+                <template x-if="!model&&team"><div class="box-info mt-4">The team leader must upload a model first.</div></template>
+
+                <template x-if="team&&model">
+                  <div class="mt-5 space-y-4">
+                    <div><label class="inp-label">Target Column</label><input type="text" x-model="trainForm.target" placeholder="e.g. label, target, y" class="inp" @keydown.enter="startTraining()"></div>
+                    <div>
+                      <label class="inp-label">Training CSV</label>
+                      <label class="upload-zone mt-1">
+                        <svg class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" style="color:#00e5ff;"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                        <span x-text="trainForm.file?trainForm.file.name:'Choose CSV file…'"></span>
+                        <input type="file" accept=".csv,text/csv" id="train-file-input" @change="handleTrainFile($event)" class="sr-only">
+                      </label>
+                    </div>
+                    <div x-show="trainForm.error" class="box-error" x-text="trainForm.error"></div>
+                    <button @click="startTraining()" :disabled="trainForm.loading" class="btn-cyber">
+                      <span x-show="trainForm.loading" class="spin-ring"></span>
+                      <span x-show="trainForm.loading" class="text-sm">Training in progress…</span>
+                      <span x-show="!trainForm.loading">Start Training Run</span>
+                    </button>
+                    <!-- Result -->
+                    <template x-if="trainForm.result">
+                      <div class="box-success">
+                        <div class="font-semibold mb-2">✓ Training complete — Round <span x-text="trainForm.result.round"></span></div>
+                        <template x-if="trainForm.result.metrics">
+                          <div class="mono text-xs space-y-0.5">
+                            <template x-for="[k,v] in Object.entries(trainForm.result.metrics)" :key="k">
+                              <div><span style="color:#6ee7b7;" x-text="k"></span>: <span x-text="typeof v==='number'?v.toFixed(4):v"></span></div>
+                            </template>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- Leader overview -->
+            <template x-if="isLeader">
+              <div class="glass gsap-card p-6">
+                <div class="scan-overlay"></div>
+                <div class="sec-title">Training Overview</div>
+                <p class="sec-sub mt-1">Monitor all member training runs. Members submit runs using their own local CSV data.</p>
+              </div>
+            </template>
+
+            <!-- History table -->
+            <div class="glass gsap-card overflow-hidden">
+              <div class="scan-overlay"></div>
+              <div class="px-6 py-4 border-b" style="border-color:rgba(255,255,255,0.04);">
+                <div class="sec-title">Training History</div>
+                <div class="sec-sub" x-text="isLeader?'All team runs':'Your runs'"></div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="data-table">
+                  <thead><tr>
+                    <th>Member</th><th>Round</th><th>Status</th><th>Score</th><th>Rows</th><th>Error</th><th>When</th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-if="history.length===0">
+                      <tr><td colspan="7" class="py-12 text-center" style="color:#86a0c3;">No training runs yet.</td></tr>
+                    </template>
+                    <template x-for="run in history" :key="run.id">
+                      <tr>
+                        <td class="font-medium text-white" x-text="getMemberName(run.member_id)"></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.round"></td>
+                        <td><span class="badge" :class="statusClass(run.status)" x-text="run.status.replace('_',' ')"></span></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.metrics&&run.metrics.score!=null?(run.metrics.score*100).toFixed(2)+'%':'—'"></td>
+                        <td class="mono" style="color:#b3c4dc;" x-text="run.data_size?run.data_size.toLocaleString():'—'"></td>
+                        <td class="text-xs truncate max-w-[180px]" style="color:#ef4444;" x-text="run.error_msg||''"></td>
+                        <td style="color:#86a0c3;" :title="new Date(run.created_at).toLocaleString()" x-text="dayjs(run.created_at).fromNow()"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          </div><!-- /max-w -->
+        </main>
+      </div><!-- /main content -->
+    </div><!-- /app shell -->
+  </template>
+
+</div><!-- /alpine root -->
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!--  SCRIPTS                                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+
+<!-- Neural canvas -->
+<script>
+(function(){
+  const canvas = document.getElementById('neural-bg');
+  const ctx    = canvas.getContext('2d');
+  let nodes    = [], W, H;
+  const COUNT  = 55, MAX_DIST = 140;
+  const COLORS_NODE = ['rgba(0,229,255,', 'rgba(123,47,255,', 'rgba(0,255,157,'];
+  const COLORS_EDGE = ['rgba(0,229,255,', 'rgba(123,47,255,'];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function init() {
+    resize();
+    nodes = Array.from({ length: COUNT }, (_, i) => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.8 + 0.8,
+      phase: Math.random() * Math.PI * 2,
+      col: COLORS_NODE[Math.floor(Math.random() * COLORS_NODE.length)],
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const t = performance.now() / 1000;
+
+    // Update nodes
+    nodes.forEach(n => {
+      n.x += n.vx; n.y += n.vy;
+      if (n.x < 0) n.vx = Math.abs(n.vx);
+      if (n.x > W) n.vx = -Math.abs(n.vx);
+      if (n.y < 0) n.vy = Math.abs(n.vy);
+      if (n.y > H) n.vy = -Math.abs(n.vy);
+    });
+
+    // Edges
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y;
+        const d = Math.sqrt(dx*dx + dy*dy);
+        if (d < MAX_DIST) {
+          const a = (1 - d / MAX_DIST) * 0.18;
+          const col = COLORS_EDGE[Math.floor((i + j) % COLORS_EDGE.length)];
+          ctx.strokeStyle = col + a + ')';
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Nodes
+    nodes.forEach((n, i) => {
+      const pulse = Math.sin(t * 1.2 + n.phase) * 0.5 + 0.5;
+      const r = n.r + pulse * 1.2;
+      const a = 0.4 + pulse * 0.45;
+      ctx.fillStyle = n.col + a + ')';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', () => { resize(); });
+  init(); draw();
+})();
+</script>
+
+<!-- GSAP Loader setup + hideLoader -->
+<script>
+(function(){
+  // Spin rings
+  gsap.to('#ring1', { rotation: 360,  duration: 2.8, ease:'none', repeat:-1, transformOrigin:'50% 50%' });
+  gsap.to('#ring2', { rotation:-360,  duration: 1.9, ease:'none', repeat:-1, transformOrigin:'50% 50%' });
+  gsap.to('#ring3', { rotation: 360,  duration: 1.2, ease:'none', repeat:-1, transformOrigin:'50% 50%' });
+  // Orbit dots
+  gsap.to('#dot1', { rotation: 360,  duration: 2.8, ease:'none', repeat:-1, transformOrigin:'60px 60px' });
+  gsap.to('#dot2', { rotation:-360,  duration: 1.9, ease:'none', repeat:-1, transformOrigin:'60px 60px' });
+  gsap.to('#dot3', { rotation: 360,  duration: 1.2, ease:'none', repeat:-1, transformOrigin:'60px 60px' });
+  // Pulsing dots
+  gsap.to('#loader-dots span', { opacity:0.15, duration:0.5, stagger:0.18, repeat:-1, yoyo:true, ease:'sine.inOut' });
+  // Entrance
+  gsap.from('#loader-text', { opacity:0, y:12, duration:0.8, delay:0.2, ease:'power2.out' });
+  gsap.from('#loader-dots', { opacity:0, duration:0.6, delay:0.5 });
+
+  window.hideLoader = function() {
+    const tl = gsap.timeline();
+    tl.to('#app-loader', { opacity:0, duration:0.6, ease:'power2.in' })
+      .set('#app-loader', { display:'none' });
+  };
+})();
+</script>
+
+<script src="/assets/app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</body>
+</html>

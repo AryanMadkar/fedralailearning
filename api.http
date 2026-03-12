@@ -2,13 +2,13 @@
 # Install the "REST Client" VS Code extension to run these requests.
 # Set @token after logging in by copying the token from the login response.
 
-@base = http://localhost:8080/api/v1
+@base = http://localhost:6969/api/v1
 @token = PASTE_JWT_TOKEN_HERE
 
 
 ### ─── Health ────────────────────────────────────────────────────────────────
 
-GET http://localhost:8080/health
+GET http://localhost:6969/health
 
 
 ### ─── Auth ──────────────────────────────────────────────────────────────────

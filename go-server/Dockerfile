@@ -1,5 +1,5 @@
 # ── Build stage ───────────────────────────────────────────────────────────────
-FROM golang:1.21-alpine AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /build
 
@@ -20,7 +20,8 @@ WORKDIR /app
 RUN apk --no-cache add ca-certificates
 
 COPY --from=builder /build/fedlearn-server .
+COPY --from=builder /build/frontend ./frontend
 
-EXPOSE 8080
+EXPOSE 6969
 
 CMD ["./fedlearn-server"]

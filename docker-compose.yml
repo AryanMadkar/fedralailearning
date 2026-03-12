@@ -1,12 +1,10 @@
-version: "3.9"
-
 # ─────────────────────────────────────────────────────────────────────────────
 #  FedLearn Backend — Docker Compose
 #
 #  Services:
 #    mongo         — MongoDB 7 database
-#    python-server — FastAPI ML service (port 8000, internal only)
-#    go-server     — Gin REST API (port 8080, public)
+#    python-server — FastAPI ML service (port 6968, internal only)
+#    go-server     — Gin REST API (port 6969, public)
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
@@ -42,11 +40,11 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
     ports:
-      - "8000:8000"             # exposed for debugging; not required in prod
+      - "6968:6968"             # exposed for debugging; not required in prod
     networks:
       - fedlearn-net
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6968/health')"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -69,11 +67,11 @@ services:
       MONGO_URI: mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASS:-secret}@mongo:27017/fedlearn?authSource=admin
       DB_NAME: fedlearn
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
-      PYTHON_SERVER_URL: http://python-server:8000
-      PORT: 8080
+      PYTHON_SERVER_URL: http://python-server:6968
+      PORT: 6969
       TRUSTED_PROXIES: 127.0.0.1,::1,172.16.0.0/12
     ports:
-      - "8080:8080"             # public API port
+      - "6969:6969"             # public API port
     networks:
       - fedlearn-net
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-BASE="http://localhost:8080/api/v1"
+BASE="http://localhost:6969/api/v1"
 DIR="/home/igris/Desktop/drumstick"
 
 echo "════════════════════════════════════════"
